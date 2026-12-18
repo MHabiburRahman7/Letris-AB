@@ -140,6 +140,8 @@ public:
     accelbyte::HttpResult send(const accelbyte::HttpRequest& req) override
     {
         if (req.url.find(match_) != std::string::npos && remaining_.fetch_sub(1) > 0) {
+            // The SDK logs a request once, so its own trace never shows the failed tries. Log them here.
+            LogBuffer::Instance().Add("TEST client: answering 503 to " + req.method + " " + MatchedPath(req.url));
             accelbyte::HttpResponse resp;
             resp.status_code = 503;
             resp.method = req.method;
@@ -150,6 +152,15 @@ public:
     }
 
 private:
+    // Path part of the URL (without host and query), short enough for the log strip.
+    std::string MatchedPath(const std::string& url) const
+    {
+        auto start = url.find("://");
+        start = (start == std::string::npos) ? 0 : url.find('/', start + 3);
+        auto end = url.find('?');
+        if (start == std::string::npos) return url;
+        return url.substr(start, end == std::string::npos ? std::string::npos : end - start);
+    }
     accelbyte::DefaultHttpClient inner_;
     std::atomic<int> remaining_;
     std::string match_;
